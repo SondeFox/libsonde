@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+#
+# The decoder runs on the task that pushes samples (here the main task) and
+# needs more stack than ESP-IDF's default of 3584 bytes. This value is a
+# generous starting point, not a measured minimum: measure with
+# uxTaskGetStackHighWaterMark() in your own receiver.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=32768

@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+# Build the ESP-IDF example with the embedded numeric profile, for one RISC-V
+# and one Xtensa target, in Espressif's own container. It is built, not run.
+name: esp-idf
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to a pull request replaces that pull request's run. Every
+  # other run is alone in its group, so every commit on main gets a result.
+  group: esp-idf-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      # The ESP-IDF version the guide's size figures were measured with.
+      image: espressif/idf:v5.5.5
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [esp32c3, esp32s3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build examples/esp-idf
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py -C examples/esp-idf -B "$RUNNER_TEMP/build" set-target ${{ matrix.target }}
+          idf.py -C examples/esp-idf -B "$RUNNER_TEMP/build" build
+          idf.py -C examples/esp-idf -B "$RUNNER_TEMP/build" size-components | grep -i -E "archive|libsonde" || true

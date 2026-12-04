@@ -1,0 +1,19 @@
+# Doxygen configuration for the API reference of libsonde (the docs workflow
+# publishes it). Run from the repository root:
+#   mkdir -p build && doxygen docs/Doxyfile
+# The output goes to build/api/html.
+PROJECT_NAME           = "libsonde"
+PROJECT_BRIEF          = "Radiosonde decoder: the C interface"
+OUTPUT_DIRECTORY       = build/api
+INPUT                  = include/sonde.h
+INPUT_FILTER           = "python3 tools/doxygen_filter.py"
+OPTIMIZE_OUTPUT_FOR_C  = YES
+TYPEDEF_HIDES_STRUCT   = YES
+EXTRACT_ALL            = YES
+SORT_MEMBER_DOCS       = NO
+FULL_PATH_NAMES        = NO
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO

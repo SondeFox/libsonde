@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+name: Bug
+description: The library, the replay tool or a document does something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A security problem (a crash, a hang or runaway memory on crafted input) does not belong here: use the Security tab, "Report a vulnerability", or, where that button is not shown, the form "Private contact" (give no details there).
+
+        Do not attach or paste anything that shows where a receiver stands: a recording made at your station, a log with your position, a screenshot of a map. A sonde's own position in a frame is fine.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit hash or release tag, and the three SONDE_API_VERSION numbers of include/sonde.h.
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Numeric profile
+      options:
+        - reference (host build)
+        - embedded (ESP-IDF, or -DSONDE_NUMERIC_PROFILE=embedded)
+        - both
+        - not applicable
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and compiler
+      description: For example "Ubuntu 24.04 x86-64, GCC 13.3" or "ESP-IDF 5.5.5, esp32s3".
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: Sonde or payload type
+      options:
+        - RS41
+        - DFM
+        - M10 / M20
+        - iMet-1 / iMet-4
+        - SRS-C50
+        - Horus Binary
+        - openSTRATOkit RTTY
+        - not about one type
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: The input
+      description: |
+        For a decoding problem: the kind of input (IQ float32 / int16 / unsigned 8-bit, or FM audio), its sample rate, the frequency the receiver was tuned to and the frequency of the sonde. If a file in testdata/ shows the problem, name it. For a problem with the build or with a document, write "not applicable".
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The exact sonde_replay command line or a short program, and the output. `sonde_replay --dump-frames` prints one complete line per frame.
+      render: text
+    validations:
+      required: true

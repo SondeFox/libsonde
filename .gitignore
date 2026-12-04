@@ -1,0 +1,8 @@
+build/
+build-*/
+.DS_Store
+# ESP-IDF, when examples/esp-idf is built in place
+sdkconfig
+sdkconfig.old
+dependencies.lock
+managed_components/

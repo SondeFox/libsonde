@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+name: Feature request
+description: Propose something the library does not do yet
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A decoder for a new sonde type has its own form ("New sonde type").
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need to do that you cannot do now?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you change?
+      description: An interface, an option, a document. If it changes include/sonde.h, say how existing users are affected.

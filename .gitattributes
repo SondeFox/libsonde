@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+# The tests compare bytes: no end-of-line conversion on a checkout, and the
+# recordings and vector files are never treated as text.
+* text=auto eol=lf
+*.bin binary
+*.gz binary
+*.tsv -text
+*.csv -text

@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+# A release: push a tag "v" + the API version of include/sonde.h. The tree is
+# built and tested, then a GitHub Release is made with the source archives
+# and their SHA-256 sums. Only the workflow's own token is used.
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: test / ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        profile: [reference, embedded]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag is the version of the header, of CMakeLists.txt and of the changelog
+        run: |
+          v() { sed -n "s/^#define SONDE_API_VERSION_$1[[:space:]]*\([0-9][0-9]*\).*/\1/p" include/sonde.h; }
+          header="v$(v MAJOR).$(v MINOR).$(v PATCH)"
+          echo "tag $GITHUB_REF_NAME, include/sonde.h $header"
+          test "$GITHUB_REF_NAME" = "$header"
+          grep -q "^set(LIBSONDE_VERSION ${header#v})\$" CMakeLists.txt
+          grep -q "^## ${header#v}\( \|\$\)" CHANGELOG.md
+      - name: Build and test
+        run: |
+          cmake -S . -B build -DSONDE_NUMERIC_PROFILE=${{ matrix.profile }}
+          cmake --build build -j 4
+          ctest --test-dir build --output-on-failure -j 4
+
+  publish:
+    name: publish
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Source archives and their sums
+        run: |
+          name="${GITHUB_REPOSITORY#*/}-${GITHUB_REF_NAME#v}"
+          git archive --format=tar.gz --prefix="$name/" -o "$name.tar.gz" "$GITHUB_SHA"
+          git archive --format=zip --prefix="$name/" -o "$name.zip" "$GITHUB_SHA"
+          sha256sum "$name.tar.gz" "$name.zip" > SHA256SUMS
+          cat SHA256SUMS
+          # The notes are this version's section of the changelog.
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v || index($0, v " ") == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="${GITHUB_REPOSITORY#*/}-${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md \
+            "$name.tar.gz" "$name.zip" SHA256SUMS

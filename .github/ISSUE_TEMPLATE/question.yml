@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+name: Question
+description: Ask how to use the library, or what something in it means
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The documents are in docs/ (start at docs/README.md). If the answer should have been there, say which page you looked at.
+
+        Do not paste anything that shows where a receiver stands or whose it is: a position, a callsign, a contact address, a recording or log made at your station.
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you want to know?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit hash or release tag you use, if it matters.

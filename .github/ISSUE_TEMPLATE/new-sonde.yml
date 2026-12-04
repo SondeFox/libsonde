@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+name: New sonde type
+description: Ask for a decoder for a radiosonde or payload type that is not decoded yet
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A decoder needs two things: facts about the transmission that may be used here, and a recording to test against. Please read CONTRIBUTING.md ("Where code and facts may come from") first: code and tables taken from GPL-licensed decoders cannot be used.
+
+        **Do not attach a recording to this issue yet.** A recording gives away where it was made, more or less exactly: the sonde's track and the signal strength are in it. Describe what you have; how to hand it over is agreed in the issue.
+  - type: input
+    id: type
+    attributes:
+      label: Manufacturer and model
+    validations:
+      required: true
+  - type: textarea
+    id: facts
+    attributes:
+      label: What is known about the transmission, and where from
+      description: Frequency band, modulation, symbol rate, frame length, sync word, error correction, checksum. For each fact a source that is public and may be used (manufacturer documentation, a datasheet, a standard, your own measurement).
+    validations:
+      required: true
+  - type: textarea
+    id: recording
+    attributes:
+      label: What recording could you provide?
+      description: |
+        Useful recordings are IQ (not audio), at least 30 seconds, with the sonde well above the noise, and come with: sample format, sample rate, the frequency the receiver was tuned to, and whether the same flight is in a public archive under its serial. Say whether you made the recording yourself and whether it may be published in this repository under its licence (Apache-2.0), as CONTRIBUTING.md asks of every contribution.
+    validations:
+      required: true
+  - type: checkboxes
+    id: position
+    attributes:
+      label: Receiver position
+      options:
+        - label: I understand that a published recording shows roughly where it was made, and I will not attach files that reveal a receiver position I want to keep private.
+          required: true

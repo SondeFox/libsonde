@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+name: Private contact
+description: Ask for a private way to reach the maintainers (security or conduct), without giving details here
+title: "Private contact requested"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Use it only to say that you need a private contact. **Do not describe the vulnerability or the incident here, and name nobody.** A maintainer will answer with a way to send the details.
+
+        If this repository's Security tab shows "Report a vulnerability", use that for a security report instead: it is private from the start.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it about?
+      options:
+        - a security report
+        - a code of conduct report
+        - something else that should not be public
+    validations:
+      required: true

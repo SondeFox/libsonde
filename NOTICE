@@ -1,0 +1,9 @@
+libsonde
+Copyright (c) 2026 Clive Blackledge
+
+The openSTRATOkit RTTY decoder implements the on-air format of the
+openSTRATOkit tracker firmware by the @DevOK1RAJ Team, code by OK1CDJ
+(https://git.ok1kvk.cz/RAJlab/openSTRATOkit), which its repository declares
+under Creative Commons Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/). No code of that firmware is
+included.
