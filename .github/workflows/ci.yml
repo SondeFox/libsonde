@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Clive Blackledge
 # Build and test on every push to main and every pull request, and once a
-# week. The GCC sanitizer build runs only in the weekly run and in a manual
-# one (job gcc-sanitize below says why). Standard GitHub-hosted runners only;
-# no secret is used.
+# week. Standard GitHub-hosted runners only; no secret is used.
 name: ci
 
 on:
@@ -27,7 +25,10 @@ jobs:
   build:
     name: ${{ matrix.os }} / ${{ matrix.compiler }} / ${{ matrix.profile }} / ${{ matrix.build }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # 75 minutes in GCC's sanitizer rows: the longest limit a test sets
+    # itself is 60 minutes there (cmake/sanitizer_limits.cmake), and CTest,
+    # which names the test and prints its output, should be what ends it.
+    timeout-minutes: ${{ matrix.compiler == 'gcc' && matrix.build == 'sanitize' && 75 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,8 +39,7 @@ jobs:
         compiler: [gcc, clang]
         profile: [reference, embedded]
         # release: what a user builds. sanitize: AddressSanitizer and
-        # UndefinedBehaviorSanitizer with float-cast-overflow, here with
-        # Clang; GCC's is the job gcc-sanitize.
+        # UndefinedBehaviorSanitizer with float-cast-overflow.
         build: [release, sanitize]
         exclude:
           # macOS has one compiler here: Apple Clang, as "clang".
@@ -47,9 +47,15 @@ jobs:
             compiler: gcc
           - os: macos-26
             compiler: gcc
-          # The sanitizer build runs in two rows per profile: Clang on
-          # Linux arm64, Apple Clang on macos-15.
-          - compiler: gcc
+          # The sanitizer build runs in three rows per profile: GCC on
+          # Linux x86-64, Clang on Linux arm64, Apple Clang on macos-15.
+          # GCC's is on x86-64 and not on arm64 because GCC 13's took hours
+          # where it was tried on arm64 Linux: in an arm64 container given
+          # four cores the reference row passed after 3 h 26 min, 3 h 6 min
+          # of it in one test, amateur_leadin. On the x86-64 runner the same
+          # row took 5 minutes.
+          - os: ubuntu-24.04-arm
+            compiler: gcc
             build: sanitize
           - os: ubuntu-24.04
             compiler: clang
@@ -75,45 +81,8 @@ jobs:
       - name: Build
         run: cmake --build build -j 4
       - name: Test
-        run: ctest --test-dir build --output-on-failure -j 4
-
-  gcc-sanitize:
-    # GCC and Clang do not check the same things, so GCC's sanitizer build
-    # runs too, but not on every push: under GCC 13 on Linux the
-    # reference-profile tests take many times longer than under Clang's
-    # sanitizers (on a four-core arm64 machine the reference row passed
-    # after 3 h 26 min, 3 h 6 min of it in one test, amateur_leadin;
-    # Clang's whole row took under 3 minutes). It runs in the weekly run
-    # and when the workflow is started by hand. The job limit is the
-    # longest a hosted runner allows.
-    name: ubuntu-24.04 / gcc / ${{ matrix.profile }} / sanitize
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [reference, embedded]
-    env:
-      CC: gcc
-      CXX: g++
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Configure
-        run: >
-          cmake -S . -B build
-          -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
-          -DSONDE_NUMERIC_PROFILE=${{ matrix.profile }}
-          -DCMAKE_BUILD_TYPE=RelWithDebInfo
-          -DSONDE_SANITIZE=ON
-      - name: Build
-        run: cmake --build build -j 4
-      - name: Test
-        # The limits the tests set themselves are six times as long in this
-        # build (cmake/sanitizer_limits.cmake). A test that sets none has
-        # none here; the job's timeout ends a real hang.
+        # In a GCC sanitizer build the limits the tests set themselves are
+        # six times as long (cmake/sanitizer_limits.cmake).
         run: ctest --test-dir build --output-on-failure -j 4
 
   documents:

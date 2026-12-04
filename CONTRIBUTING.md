@@ -31,14 +31,17 @@ what you have the right to license this way.
 - A change to the library also needs the sanitizer build, in both profiles.
   Some of what the tests look for (a number converted to an integer it does
   not fit, an overflow) shows only there; `tests/test_hostile_input.cpp`
-  passes a plain build with such a defect in the library. Clang's
-  sanitizer build is the quick one. On a four-core arm64 Linux machine the
-  reference profile's build and tests took 150 s under Clang 18 and 3 h 26
-  min under GCC 13; one test, `amateur_leadin`, took 69 s and 3 h 6 min.
-  The time limits the tests set are six times as long in a GCC sanitizer
-  build (`cmake/sanitizer_limits.cmake`); `amateur_leadin` sets none.
+  passes a plain build with such a defect in the library. The sanitizer
+  build takes a few minutes, with one exception. On the CI's Linux runners
+  the reference profile's tests took 103 s under Clang 18 (arm64) and 185 s
+  under GCC 13 (x86-64). The exception is GCC 13 on arm64 Linux, timed in
+  one place: in an arm64 container given four cores the reference
+  profile's build and tests took 3 h 26 min, against 150 s under Clang 18
+  there; one test, `amateur_leadin`, took 3 h 6 min, against 69 s. The time
+  limits the tests set are six times as long in a GCC sanitizer build
+  (`cmake/sanitizer_limits.cmake`); `amateur_leadin` sets none.
 
-  <!-- verify: skip (the CI's sanitizer jobs run it; under GCC 13 on Linux it takes hours) -->
+  <!-- verify: skip (the CI's sanitizer jobs run it; under GCC 13 in an arm64 Linux container it took hours) -->
   ```sh
   cmake -S . -B build-san -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSONDE_SANITIZE=ON && cmake --build build-san -j 4 && ctest --test-dir build-san -j 4
   ```
@@ -90,10 +93,9 @@ and add to the end of structs. `.editorconfig` has the whitespace rules.
 
 - One subject per pull request, with a description of what changes for a
   user of the library.
-- The CI must pass: both numeric profiles, GCC and Clang, Clang's sanitizer
-  builds, warnings as errors, the ESP-IDF example, the document check.
-  GCC's sanitizer build is not part of a pull request's run: it runs
-  weekly and when the workflow is started by hand.
+- The CI must pass: both numeric profiles, GCC and Clang, the sanitizer
+  builds of both, warnings as errors, the ESP-IDF example, the document
+  check.
 - By taking part you accept the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## For maintainers
@@ -109,10 +111,7 @@ tree can switch them on:
 2. **Actions** (Settings, Actions, General): workflow permissions read-only;
    approval required for workflows from first-time contributors.
 3. **Rules** for `main` and for tags `v*`: no force pushes, no deletion, and
-   the `ci` checks required on `main`. The two `gcc / ... / sanitize` jobs
-   of `ci` cannot be required checks: they run only in the weekly run and
-   in a manual one (Actions, `ci`, "Run workflow"). Start one by hand
-   before a release.
+   the `ci` checks required on `main`.
 4. **API pages**, if wanted: Settings, Pages, source "GitHub Actions"; then
    the repository variable `PUBLISH_API_DOCS` = `true`. Without the variable
    the `docs` workflow only builds the pages and keeps them as an artifact.

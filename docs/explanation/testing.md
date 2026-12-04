@@ -51,11 +51,11 @@ library is not tested until the sanitizer build has run in both profiles.
 The repository's CI builds and tests on Linux (x86-64 and arm64, GCC and
 Clang) and macOS (arm64), in both profiles, as a plain Release build with
 warnings as errors, on every push to `main` and every pull request. The
-sanitizer build runs there with Clang on Linux arm64 and with Apple Clang on
-macOS. GCC's
-sanitizer build runs once a week and when the workflow is started by hand,
-not on every push: under GCC 13 on Linux its tests take many times longer
-than under Clang's. The CI builds the ESP-IDF example
+sanitizer build runs there too, with GCC on Linux x86-64, with Clang on
+Linux arm64 and with Apple Clang on macOS. GCC's does not run on arm64:
+in an arm64 Linux container, the one place it was timed, its tests took
+hours under GCC 13. The three builds that do run take minutes. The CI
+builds the ESP-IDF example
 for one RISC-V and one Xtensa target. It runs `tools/check_docs.py`, which
 executes the commands these documents show, and builds a consumer project
 that fetches the library with FetchContent.

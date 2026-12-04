@@ -83,9 +83,11 @@ sonde_test(radio_symbols TWIN)
 # ("--part K/N" in the test's main), so that they run side by side. With every
 # lane on, under GCC's address and undefined-behaviour sanitizers, the two
 # parts of the reference profile need about 6 s and 7 s on an Apple M-series
-# machine (GCC 16.2, in a run of the whole suite with ctest -j4) and many
-# times that on a small CI runner. The embedded twin needs about 8 s and
-# stays one entry.
+# machine (GCC 16.2, in a run of the whole suite with ctest -j4) and 13 s
+# and 16 s on an x86-64 Linux CI runner (GCC 13); in an arm64 Linux
+# container given four cores the two together needed 438 s (GCC 13, run
+# outside CTest). The embedded twin needs about 8 s on the first of these
+# machines and 16 s on the second, and stays one entry.
 add_executable(test_hostile_input test_hostile_input.cpp)
 target_link_libraries(test_hostile_input PRIVATE sonde::sonde)
 add_test(NAME hostile_input_1of2 COMMAND test_hostile_input --part 1/2)

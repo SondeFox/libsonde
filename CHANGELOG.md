@@ -10,11 +10,10 @@ includes the header.
 
 Nothing yet.
 
-## 0.4.0
+## 0.4.0 - 2026-12-04
 
 The first public version. Earlier version numbers were not published; the
 notes for 0.2.0 and 0.3.0 at the top of `sonde.h` say how the structs grew.
-The release date is added to this heading when the tag is made.
 
 - **Decoders:** Vaisala RS41; Graw DFM (reported as DFM, DFM06 or DFM17;
   never as DFM09); Meteomodem M10 and M20; Intermet iMet-1 and iMet-4; Meteolabor SRS-C50; Horus Binary v1, v2
