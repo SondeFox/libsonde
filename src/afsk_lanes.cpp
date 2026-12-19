@@ -52,6 +52,7 @@ void AfskLanes::setListenFrequency(double hz) {
     if (std::llround(hz) == std::llround(listen_hz_)) return;
     listen_hz_ = hz;
     imet_.tracker.reset();   // the identity belongs to one frequency
+    imet_.have_pending_gps = false;
 }
 
 void AfskLanes::reset() {
@@ -61,6 +62,7 @@ void AfskLanes::reset() {
     imet_.frames.reset();
     imet_.tracker.reset();
     imet_.have_ptu = false;
+    imet_.have_pending_gps = false;
     c50_.demod.reset();
     c50_.uart.reset();
     c50_.uart_inverted.reset();
@@ -105,34 +107,64 @@ AfskLanes::Counters AfskLanes::counters() const {
 // --- iMet -------------------------------------------------------------------
 
 void AfskLanes::ImetLane::onBit(bool mark) {
+    // The bit clock runs whenever samples flow, so a bit count is a time
+    // limit: a GPS packet whose PTU packet never arrives is still emitted.
+    if (have_pending_gps && ++bits_since_gps > kPtuWaitBits) emitPendingGps(false);
     const int b = uart.pushBit(mark);
     if (b >= 0) frames.pushByte(b, *this);
 }
 
+void AfskLanes::ImetLane::ensureTracker() {
+    if (!tracker && owner.listen_hz_ > 0.0) {
+        tracker = std::make_unique<imet::IdentityTracker>(
+            static_cast<double>(std::llround(owner.listen_hz_)) / 1e6);
+    }
+}
+
+// The sonde sends each GPS packet before the PTU packet of the same second:
+// the tracking network pairs a GPS fix with the PTU packet that follows it
+// (measured against SondeHub: at the same GPS second its frame counter is one
+// more than that of the PTU packet before the GPS packet, and its PTU values
+// are those of the following packet). So a GPS packet is held until the next
+// PTU packet and emitted with it.
 void AfskLanes::ImetLane::onImetPtu(const imet::Ptu& ptu) {
     last_ptu = ptu;
     have_ptu = true;
-    if (!tracker && owner.listen_hz_ > 0.0) {
-        tracker = std::make_unique<imet::IdentityTracker>(
-            static_cast<double>(std::llround(owner.listen_hz_)) / 1e6);
-    }
+    ensureTracker();
     if (tracker) tracker->onPtu(ptu.packet_number);
+    if (have_pending_gps) emitPendingGps(true);
+}
+
+void AfskLanes::ImetLane::onImetGps(const imet::Gps& gps, const uint8_t* packet,
+                                    size_t len) {
+    // A second GPS packet before any PTU packet: the PTU packet of the held
+    // one was lost.
+    if (have_pending_gps) emitPendingGps(false);
+    pending_gps = gps;
+    pending_raw_hex.clear();
+    hexEncode(packet, len, pending_raw_hex);
+    pending_now_ms = owner.nowMs();
+    bits_since_gps = 0;
+    have_pending_gps = true;
 }
 
 // One CRC-valid GPS packet plus the latest PTU packet (buildImetTelemetry).
-// The wall clock is read once and used for both the date completion and the
-// identity, so a packet cannot be internally inconsistent at a day boundary.
-void AfskLanes::ImetLane::onImetGps(const imet::Gps& gps, const uint8_t* packet,
-                                    size_t len) {
-    const int64_t now = owner.nowMs();
+// The wall clock is read once, when the GPS packet arrived, and used for both
+// the date completion and the identity, so a packet cannot be internally
+// inconsistent at a day boundary. `paired`: the PTU packet that followed the
+// GPS packet has just arrived and its counter votes on the identity. An
+// unpaired GPS packet carries the latest PTU packet as before, and the
+// latched identity without a vote.
+void AfskLanes::ImetLane::emitPendingGps(bool paired) {
+    have_pending_gps = false;
+    const imet::Gps& gps = pending_gps;
+    const int64_t now = pending_now_ms;
     const bool clock_ok = now >= kMinSaneClockMs;
-    if (!tracker && owner.listen_hz_ > 0.0) {
-        tracker = std::make_unique<imet::IdentityTracker>(
-            static_cast<double>(std::llround(owner.listen_hz_)) / 1e6);
-    }
+    ensureTracker();
     imet::IdentityResult id;
     if (clock_ok && tracker) {
-        id = tracker->onGps(gps.num_sats, gps.hour, gps.minute, gps.second, now);
+        id = paired ? tracker->onGps(gps.num_sats, gps.hour, gps.minute, gps.second, now)
+                    : tracker->current();
     }
 
     Telemetry t;
@@ -169,7 +201,7 @@ void AfskLanes::ImetLane::onImetGps(const imet::Gps& gps, const uint8_t* packet,
     t.sats = gps.num_sats;
     t.crc_ok = true;
     t.position_epoch_complete = true;   // position and time share one packet
-    hexEncode(packet, len, t.raw_frame_hex);
+    t.raw_frame_hex = pending_raw_hex;
     owner.emit(t);
 }
 

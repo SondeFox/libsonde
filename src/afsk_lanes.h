@@ -16,8 +16,10 @@
 //   SRS-C50:          Demod (2400 baud, 2900 / 4700 Hz) -> 2 x SoftUart
 //                     (normal + inverted bit) -> 2 x c50::FrameDecoder
 //
-// One Telemetry is emitted per CRC-valid iMet GPS packet (merged with the
-// latest PTU packet) and per assembled C50 fix.
+// One Telemetry is emitted per CRC-valid iMet GPS packet, merged with the PTU
+// packet that follows it (or, when that one is lost, emitted on the next GPS
+// packet or after a second of bits with the latest PTU packet), and per
+// assembled C50 fix.
 
 #ifndef SONDE_AFSK_LANES_H
 #define SONDE_AFSK_LANES_H
@@ -30,6 +32,7 @@
 #include <complex>
 #include <functional>
 #include <memory>
+#include <string>
 
 namespace sonde {
 
@@ -82,6 +85,12 @@ private:
         void onImetGps(const imet::Gps& gps, const uint8_t* packet,
                        size_t len) override;
         void onImetPtu(const imet::Ptu& ptu) override;
+        void ensureTracker();
+        void emitPendingGps(bool paired);
+
+        // One second of bits at 1200 baud: the PTU packet follows its GPS
+        // packet well inside it.
+        static constexpr int kPtuWaitBits = 1200;
 
         AfskLanes&         owner;
         afsk::Demod        demod{afsk::kImetParams};
@@ -90,6 +99,11 @@ private:
         std::unique_ptr<imet::IdentityTracker> tracker;
         bool               have_ptu = false;
         imet::Ptu          last_ptu;
+        bool               have_pending_gps = false;   // waiting for its PTU
+        imet::Gps          pending_gps;
+        std::string        pending_raw_hex;
+        int64_t            pending_now_ms = 0;
+        int                bits_since_gps = 0;
     };
     struct C50Lane final : afsk::BitSink, c50::FixSink {
         explicit C50Lane(AfskLanes& o) : owner(o) {}

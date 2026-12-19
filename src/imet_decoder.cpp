@@ -360,6 +360,15 @@ IdentityResult IdentityTracker::onGps(int numSats, int hour, int minute,
     return result;
 }
 
+IdentityResult IdentityTracker::current() const {
+    IdentityResult result;
+    std::string serial = latchedUnlessQuarantined();
+    if (serial.empty() || latched_type_ == Type::None) return result;
+    result.serial = std::move(serial);
+    result.model = (latched_type_ == Type::IMet1) ? Model::IMet1 : Model::IMet4;
+    return result;
+}
+
 std::string IdentityTracker::resolveIdentity(int numSats, int hour, int minute,
                                              int second,
                                              int64_t receiverEpochMillis) {

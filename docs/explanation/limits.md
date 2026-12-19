@@ -24,7 +24,9 @@ testing gaps are in [how it is tested](testing.md).
   validated against injected errors only.
 - **iMet, Horus Binary and RTTY** have only been run on signals the tests
   generate. One of the Horus Binary v1 packets in them is a real one; every
-  other packet is synthetic.
+  other packet is synthetic. How iMet GPS and PTU packets are paired comes
+  from comparing on-air iMet-4 frames, decoded by a decoder with the same
+  packet layer, with the SondeHub archive; no iMet-1 was in that comparison.
 - **iMet identity needs the host's clock** for the date: with a system clock
   before 2024 the frames are decoded but stay without a serial.
 - **Horus Binary v1 and v2** carry a number, not a callsign. Without a

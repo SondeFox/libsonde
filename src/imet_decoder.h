@@ -179,6 +179,10 @@ public:
     void onPtu(int packetNumber);
     IdentityResult onGps(int numSats, int hour, int minute, int second,
                          int64_t receiverEpochMillis);
+    // The latched identity and model, unless quarantined, without a vote:
+    // for a GPS packet whose PTU packet was lost, so the counter of an older
+    // PTU packet cannot be paired with it.
+    IdentityResult current() const;
 
 private:
     enum class Type { None, IMet1, IMet4 };

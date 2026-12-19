@@ -8,7 +8,20 @@ includes the header.
 
 ## Unreleased
 
-Nothing yet.
+- **iMet serials now match the tracking network.** An iMet record pairs its
+  GPS packet with the PTU packet that follows it, as the tracking network
+  does, not with the one before it. The earlier pairing put the derived
+  power-on instant one second late, so every iMet-1 and iMet-4 got an
+  `IMET-` serial that SondeHub does not know, and its PTU fields and
+  `frame_counter` were one packet old. iMet records now come up to a second
+  later, when the paired PTU packet arrives. A GPS packet whose PTU packet is
+  lost is still emitted (on the next GPS packet, or after a second of bits)
+  with the latest PTU packet and the confirmed identity, and no longer votes
+  on the identity. The pairing was measured on iMet-4 only
+  ([telemetry.md](docs/reference/telemetry.md)).
+- `testdata/golden/afsk/afsk_equivalence.tsv`: exported again from the
+  SondeFox app's Kotlin decoder with the same pairing; each iMet GPS packet
+  now precedes its PTU packet in the scenarios.
 
 ## 0.4.0 - 2026-12-04
 

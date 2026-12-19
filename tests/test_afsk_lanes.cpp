@@ -186,16 +186,17 @@ void pushAll(c50::FrameDecoder& d, C50Collector& c, const Bytes& bytes) {
 // ---------------------------------------------------- RF chain (independent)
 
 // 8N1 UART levels: idle 1s, then per byte start 0, 8 data LSB first, stop 1.
-std::vector<uint8_t> uartBits(const Bytes& bytes, int leadIdle) {
+std::vector<uint8_t> uartBits(const Bytes& bytes, int leadIdle, int trailIdle = 20) {
     std::vector<uint8_t> bits(static_cast<size_t>(leadIdle), 1);
     for (uint8_t b : bytes) {
         bits.push_back(0);
         for (int i = 0; i < 8; ++i) bits.push_back((b >> i) & 1);
         bits.push_back(1);
     }
-    bits.insert(bits.end(), 20, 1);
+    bits.insert(bits.end(), static_cast<size_t>(trailIdle), 1);
     return bits;
 }
+
 
 // Phase-continuous AFSK audio, then FM onto a complex carrier at DC (the
 // Kotlin tests' AprsTestEncoder, with libm: independent of the production
@@ -467,6 +468,20 @@ SONDE_TEST(imet_tracker_derives_the_imet4_vector_after_candidate_consensus) {
     SONDE_CHECK(r.serial == "IMET-AC91DCB7");
     SONDE_CHECK(r.model == imet::Model::IMet4);
     SONDE_CHECK(r.confirmed());
+    return true;
+}
+
+SONDE_TEST(imet_tracker_current_is_the_latch_without_a_vote) {
+    imet::IdentityTracker tr(403.000);
+    SONDE_CHECK(!tr.current().confirmed());
+    for (int i = 0; i < 4; ++i) frame(tr, 3596 + i, kT - 4 + i);
+    const imet::IdentityResult r = tr.current();
+    SONDE_CHECK(r.serial == "IMET-AC91DCB7" && r.model == imet::Model::IMet4);
+    // current() decides nothing: asking again changes nothing.
+    SONDE_CHECK(tr.current().serial == "IMET-AC91DCB7");
+    // A counter restart quarantines the latch: no identity until it resolves.
+    tr.onPtu(10);
+    SONDE_CHECK(!tr.current().confirmed());
     return true;
 }
 
@@ -975,11 +990,15 @@ SONDE_TEST(c50_acceptance_oracle_22_real_packets_produce_exactly_one_fix) {
 // =============================================================== RF chain ==
 
 SONDE_TEST(imet_full_rf_chain_decodes_a_frame_from_synthesized_iq) {
-    // GPS + PTU as one 1200-baud AFSK transmission at 24 kHz IQ.
-    const Bytes bytes = gpsPacket(12.3456f, -34.5678f, 8000, 11, 23, 59, 58) +
-                        ptuPacket(1234, 355.0, -40.5, 3.25, 5.9) +
-                        gpsPacket(12.3457f, -34.5679f, 8005, 11, 23, 59, 59);
-    const auto iq = afskFmIq(uartBits(bytes, 60), 24000.0, 1200.0, 1200.0, 2200.0, 3000.0);
+    // A 1200-baud AFSK transmission at 24 kHz IQ: a GPS packet whose PTU
+    // packet never comes (it goes out after a second of bits), then a GPS
+    // packet and the PTU packet that follows it.
+    const auto levels =
+        uartBits(gpsPacket(12.3456f, -34.5678f, 8000, 11, 23, 59, 58), 60, 1300) +
+        uartBits(gpsPacket(12.3457f, -34.5679f, 8005, 11, 23, 59, 59) +
+                     ptuPacket(1234, 355.0, -40.5, 3.25, 5.9),
+                 0);
+    const auto iq = afskFmIq(levels, 24000.0, 1200.0, 1200.0, 2200.0, 3000.0);
     for (FrontEnd fe : {FrontEnd::Iq, FrontEnd::Audio}) {
         const LaneRun run = runLanes(iq, 24000.0, fe);
         SONDE_CHECK(run.counters.imet_packets_ok == 3);
@@ -1002,6 +1021,8 @@ SONDE_TEST(imet_full_rf_chain_decodes_a_frame_from_synthesized_iq) {
         SONDE_CHECK(first.timestamp_utc_ms == epoch(2026, 7, 27, 23, 59, 58) * 1000);
         SONDE_CHECK(first.raw_frame_hex.size() == 36);
         const Telemetry& second = run.telemetry[1];
+        SONDE_CHECK_NEAR(second.latitude_deg, 12.3457, 1e-4);
+        SONDE_CHECK(second.timestamp_utc_ms == epoch(2026, 7, 27, 23, 59, 59) * 1000);
         SONDE_CHECK_NEAR(second.temperature_c, -40.5, 1e-4);
         SONDE_CHECK_NEAR(second.pressure_hpa, 355.0, 1e-3);
         SONDE_CHECK_NEAR(second.humidity_pct, 3.25, 1e-4);
@@ -1012,11 +1033,11 @@ SONDE_TEST(imet_full_rf_chain_decodes_a_frame_from_synthesized_iq) {
 }
 
 SONDE_TEST(imet_lane_confirms_identity_and_model_together) {
-    // Eight PTU + GPS frames, iMet-4 cadence, power-on 10:57:41Z at 403 MHz.
+    // Eight GPS + PTU frames, iMet-4 cadence, power-on 10:57:41Z at 403 MHz.
     Bytes bytes;
     for (int i = 0; i < 8; ++i) {
-        bytes = bytes + ptuPacket(3596 + i, 850.0, -12.5, 40.0, 5.9) +
-                gpsPacket(12.0f, -34.0f, 1500 + i, i == 6 ? 3 : 9, 11, 57, 37 + i);
+        bytes = bytes + gpsPacket(12.0f, -34.0f, 1500 + i, i == 6 ? 3 : 9, 11, 57, 37 + i) +
+                ptuPacket(3596 + i, 850.0, -12.5, 40.0, 5.9);
     }
     const auto iq = afskFmIq(uartBits(bytes, 60), 24000.0, 1200.0, 1200.0, 2200.0, 3000.0);
     for (FrontEnd fe : {FrontEnd::Iq, FrontEnd::Audio}) {
@@ -1051,18 +1072,81 @@ SONDE_TEST(imet_lane_confirms_identity_and_model_together) {
     return true;
 }
 
+// The sonde sends each GPS packet before the PTU packet of the same second,
+// and the tracking network pairs the fix with the PTU packet that follows it:
+// measured against SondeHub, its frame counter at the same GPS second is one
+// more than that of the PTU packet before the GPS packet, and its PTU values
+// are those of the following packet. Pairing with the earlier packet put the
+// power-on instant one second late and gave every iMet a different serial.
+SONDE_TEST(imet_lane_pairs_each_gps_packet_with_the_ptu_packet_that_follows_it) {
+    // The PTU packet of 11:57:36 precedes the run; then GPS 11:57:37+i is
+    // followed by PTU 3596+i. Paired with the following packet the power-on
+    // instant is 10:57:41Z (IMET-AC91DCB7); paired with the earlier one it
+    // would be 10:57:42Z.
+    Bytes bytes = ptuPacket(3595, 850.0, -12.0, 40.0, 5.9);
+    for (int i = 0; i < 8; ++i) {
+        bytes = bytes + gpsPacket(12.0f, -34.0f, 1500 + i, 9, 11, 57, 37 + i) +
+                ptuPacket(3596 + i, 850.0, -12.5 - i, 40.0, 5.9);
+    }
+    const auto iq = afskFmIq(uartBits(bytes, 60), 24000.0, 1200.0, 1200.0, 2200.0, 3000.0);
+    for (FrontEnd fe : {FrontEnd::Iq, FrontEnd::Audio}) {
+        const LaneRun run = runLanes(iq, 24000.0, fe);
+        SONDE_CHECK(run.telemetry.size() == 8);
+        for (int i = 0; i < 8; ++i) {
+            const Telemetry& t = run.telemetry[static_cast<size_t>(i)];
+            SONDE_CHECK(t.altitude_meters == 1500.0 + i);
+            SONDE_CHECK(t.frame_counter == static_cast<uint32_t>(3596 + i));
+            SONDE_CHECK_NEAR(t.temperature_c, -12.5 - i, 1e-4);
+            if (i >= 3) SONDE_CHECK(t.serial == "IMET-AC91DCB7" && t.type == Type::iMet4);
+        }
+    }
+    SONDE_CHECK(imet::identifier(epoch(2026, 7, 27, 10, 57, 42), 403.000) != "IMET-AC91DCB7");
+    return true;
+}
+
+// A lost PTU packet: the GPS packet before it goes out when the next GPS
+// packet arrives, with the latest PTU packet as before, and the latched
+// identity without a vote, so the older counter cannot move the power-on
+// estimate or quarantine the identity.
+SONDE_TEST(imet_lane_a_lost_ptu_packet_neither_votes_nor_drops_the_fix) {
+    Bytes bytes;
+    for (int i = 0; i < 6; ++i) {
+        bytes = bytes + gpsPacket(12.0f, -34.0f, 1500 + i, 9, 11, 57, 37 + i) +
+                ptuPacket(3596 + i, 850.0, -12.5 - i, 40.0, 5.9);
+    }
+    bytes = bytes + gpsPacket(12.0f, -34.0f, 1506, 9, 11, 57, 43) +   // its PTU is lost
+            gpsPacket(12.0f, -34.0f, 1507, 9, 11, 57, 44) +
+            ptuPacket(3603, 850.0, -20.0, 40.0, 5.9);
+    const auto iq = afskFmIq(uartBits(bytes, 60), 24000.0, 1200.0, 1200.0, 2200.0, 3000.0);
+    for (FrontEnd fe : {FrontEnd::Iq, FrontEnd::Audio}) {
+        const LaneRun run = runLanes(iq, 24000.0, fe);
+        SONDE_CHECK(run.telemetry.size() == 8);
+        const Telemetry& lost = run.telemetry[6];
+        SONDE_CHECK(lost.altitude_meters == 1506.0);
+        SONDE_CHECK(lost.timestamp_utc_ms == epoch(2026, 7, 27, 11, 57, 43) * 1000);
+        SONDE_CHECK(lost.serial == "IMET-AC91DCB7" && lost.type == Type::iMet4);
+        SONDE_CHECK(lost.frame_counter == 3601);
+        SONDE_CHECK_NEAR(lost.temperature_c, -17.5, 1e-4);
+        const Telemetry& next = run.telemetry[7];
+        SONDE_CHECK(next.altitude_meters == 1507.0);
+        SONDE_CHECK(next.frame_counter == 3603);
+        SONDE_CHECK(next.serial == "IMET-AC91DCB7" && next.type == Type::iMet4);
+    }
+    return true;
+}
+
 // buildImetTelemetry: an out-of-range sonde clock stays absent (0) rather
 // than borrowing the receive time, and a quarantined identity goes out as
 // generic iMet with no serial.
 SONDE_TEST(imet_invalid_sonde_time_stays_absent_and_restart_clears_identity) {
     Bytes bytes;
     for (int i = 0; i < 5; ++i) {
-        bytes = bytes + ptuPacket(3596 + i, 850.0, -12.5, 40.0, 5.9) +
-                gpsPacket(12.0f, -34.0f, 1500, 9, i == 4 ? 24 : 11, 57, 37 + i);
+        bytes = bytes + gpsPacket(12.0f, -34.0f, 1500, 9, i == 4 ? 24 : 11, 57, 37 + i) +
+                ptuPacket(3596 + i, 850.0, -12.5, 40.0, 5.9);
     }
     // A counter restart on the same frequency one hour later.
-    bytes = bytes + ptuPacket(10, 850.0, -12.5, 40.0, 5.9) +
-            gpsPacket(12.0f, -34.0f, 1500, 9, 12, 57, 41);
+    bytes = bytes + gpsPacket(12.0f, -34.0f, 1500, 9, 12, 57, 41) +
+            ptuPacket(10, 850.0, -12.5, 40.0, 5.9);
     const auto iq = afskFmIq(uartBits(bytes, 60), 24000.0, 1200.0, 1200.0, 2200.0, 3000.0);
     const LaneRun run = runLanes(iq, 24000.0, FrontEnd::Audio);
     SONDE_CHECK(run.telemetry.size() == 6);
@@ -1348,8 +1432,8 @@ SONDE_TEST(afsk_front_ends_ignore_unusable_rates) {
 SONDE_TEST(multi_demod_afsk_lanes_are_off_by_default_and_gated) {
     Bytes bytes;
     for (int i = 0; i < 3; ++i) {
-        bytes = bytes + ptuPacket(100 + i, 850.0, 10.0, 40.0, 5.9) +
-                gpsPacket(12.0f, -34.0f, 1500, 9, 11, 57, 40 + i);
+        bytes = bytes + gpsPacket(12.0f, -34.0f, 1500, 9, 11, 57, 40 + i) +
+                ptuPacket(100 + i, 850.0, 10.0, 40.0, 5.9);
     }
     const auto iq = afskFmIq(uartBits(bytes, 60), 48000.0, 1200.0, 1200.0, 2200.0, 3000.0);
     const auto audio = afsk_signal::discriminate(iq);
@@ -1429,8 +1513,8 @@ void pushThroughApi(const std::vector<Complex>& iq, double rate, int rs41, int o
 SONDE_TEST(c_api_gate_emits_imet_and_c50_with_their_own_types) {
     Bytes imet_bytes;
     for (int i = 0; i < 6; ++i) {
-        imet_bytes = imet_bytes + ptuPacket(3596 + i, 850.0, -12.5, 40.0, 5.9) +
-                     gpsPacket(12.25f, -34.5f, 1500 + i, 9, 11, 57, 37 + i);
+        imet_bytes = imet_bytes + gpsPacket(12.25f, -34.5f, 1500 + i, 9, 11, 57, 37 + i) +
+                     ptuPacket(3596 + i, 850.0, -12.5, 40.0, 5.9);
     }
     std::vector<std::vector<uint8_t>> imet_bursts = {imet_bytes};
     // 96 kS/s float IQ, 3 kHz deviation, carrier 350 Hz off the tuned centre.

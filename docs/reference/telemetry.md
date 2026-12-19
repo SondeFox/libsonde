@@ -70,7 +70,7 @@ From `src/*_decoder.cpp`, `src/afsk_lanes.cpp` and `src/amateur_lanes.cpp`.
 and `gps_tow_seconds` (RS41 with the timestamp; M10 / M20, except the M10
 variant with type byte 0xAF and M10 frames with zero satellites),
 `dew_point_c` (RS41, with a humidity above 0), `pressure_hpa` of the first
-table (iMet only, latest PTU packet), `heading_deg` of the second (NaN).
+table (iMet only, the paired PTU packet), `heading_deg` of the second (NaN).
 
 | Field | RS41 | DFM | M10 / M20 | iMet-1 / iMet-4 | SRS-C50 |
 |---|---|---|---|---|---|
@@ -81,13 +81,25 @@ table (iMet only, latest PTU packet), `heading_deg` of the second (NaN).
 | `timestamp_utc_ms` | GPS time packet CRC valid | date and time channels accepted | GPS week and time of week, or (type byte 0xAF) date and time fields; 0 on an M10 frame with zero satellites | host clock at 2024 or later, 4 or more satellites; the date is the host's | date and time packets heard |
 | `latitude_deg`, `longitude_deg`, `altitude_meters` | GPS position packet CRC valid, else 0 | yes (no record before latitude and longitude were seen); altitude once its channel passed the range gate | yes; NaN on an M10 frame with zero satellites | yes | yes (altitude above the geoid, `src/c50_decoder.h`) |
 | `speed_mps`, `heading_deg`, `climb_rate_mps` | with position | with latitude, longitude, altitude | yes; 0 on an M10 frame with zero satellites | extended GPS packet only, else NaN | NaN |
-| `temperature_c` | PTU packet CRC valid and temperature calibration confirmed | only a unit with serial slot 0xA (DFM17), from fresh counts | - | latest PTU packet | once heard, in range |
-| `humidity_pct` | as temperature, plus humidity calibration and a valid GPS position | - | - | latest PTU packet, NaN outside 0..100 | once heard, in range |
-| `battery_v` | yes | only a unit with serial slot 0xA | - | latest PTU packet | - |
+| `temperature_c` | PTU packet CRC valid and temperature calibration confirmed | only a unit with serial slot 0xA (DFM17), from fresh counts | - | paired PTU packet | once heard, in range |
+| `humidity_pct` | as temperature, plus humidity calibration and a valid GPS position | - | - | paired PTU packet, NaN outside 0..100 | once heard, in range |
+| `battery_v` | yes | only a unit with serial slot 0xA | - | paired PTU packet | - |
 | `sats` | with position | from the date channel, 1..48 | - | yes | once a GPS-quality packet was heard |
-| `frame_counter` | yes (16 bit) | status channel (8 bit) | yes (8 bit) | PTU packet number | - |
+| `frame_counter` | yes (16 bit) | status channel (8 bit) | yes (8 bit) | number of the paired PTU packet | - |
 | `position_epoch_complete` | 1 when the frame, GPS time and GPS position packets all pass | 1 when latitude, longitude and altitude were refreshed under the record's timestamp within 4 frame slots | 1 | 1 | 1 |
 | `raw_frame_hex` | whole frame, de-whitened and corrected: 640 characters, up to 1036 | the 280-bit frame as received: 70 | frame as received, before a repair: 202 (M10), 140 (M20) | the GPS packet as received | empty |
+
+An iMet record is one GPS packet and its paired PTU packet: the PTU packet
+that follows the GPS packet, as the tracking network pairs them. The record is
+emitted when that PTU packet arrives, so it comes up to a second after the GPS
+packet. If that PTU packet is lost, the GPS packet is emitted when the next GPS
+packet arrives or after 1200 demodulated bits (one second), with the latest
+PTU packet heard before it and the identity already confirmed; its counter does
+not vote on the identity. Before any PTU packet the PTU fields are NaN and
+`frame_counter` is 0. The pairing decides the identity: the power-on instant
+is the GPS time minus the paired counter, and pairing with the PTU packet
+before the GPS packet put it one second late, which gave a serial the network
+does not know.
 
 A DFM record is an accumulator: a field holds the last accepted value until
 its channel comes round again. With the decoder trust gates
