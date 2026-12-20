@@ -80,7 +80,7 @@ endif()
 # 2. / 3. Host build.
 cmake_minimum_required(VERSION 3.16)
 
-set(LIBSONDE_VERSION 0.4.0)
+set(LIBSONDE_VERSION 0.4.1)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(libsonde LANGUAGES C CXX VERSION ${LIBSONDE_VERSION})

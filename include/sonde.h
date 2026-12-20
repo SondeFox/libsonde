@@ -43,9 +43,12 @@ extern "C" {
  * ranges; the tag of `enum sonde_type` (the typedef is unchanged); a sample
  * rate of exactly 0 on an IQ push means sonde_config.input_sample_rate. No
  * struct layout or enum value changed. */
+/* 0.4.1: an iMet record pairs its GPS packet with the PTU packet that
+ * follows it, so its IMET- serial is the one the tracking network derives.
+ * No declaration in this header changed. */
 #define SONDE_API_VERSION_MAJOR 0
 #define SONDE_API_VERSION_MINOR 4
-#define SONDE_API_VERSION_PATCH 0
+#define SONDE_API_VERSION_PATCH 1
 
 /* ------------------------------------------------------------------ */
 /* Opaque context                                                      */

@@ -180,7 +180,7 @@ together ([telemetry fields](docs/reference/telemetry.md)).
 
 ## Status and versioning
 
-The interface is version 0.4.0 (`SONDE_API_VERSION_MAJOR`, `_MINOR` and
+The interface is version 0.4.1 (`SONDE_API_VERSION_MAJOR`, `_MINOR` and
 `_PATCH` in `sonde.h`); the notes at the top of that header and
 [`CHANGELOG.md`](CHANGELOG.md) say what each version changed. Before 1.0 a
 new minor version may change a struct layout or what a call does: recompile

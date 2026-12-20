@@ -63,7 +63,7 @@ project(consumer LANGUAGES C CXX)
 include(FetchContent)
 FetchContent_Declare(libsonde
     GIT_REPOSITORY https://github.com/SondeFox/libsonde.git
-    GIT_TAG        v0.4.0)
+    GIT_TAG        v0.4.1)
 FetchContent_MakeAvailable(libsonde)
 
 add_executable(consumer main.c)

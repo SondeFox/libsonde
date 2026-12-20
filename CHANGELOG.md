@@ -6,7 +6,7 @@ release is tagged `v` and that version. Before 1.0 a new minor version may
 change a struct layout or the behaviour of a call: recompile everything that
 includes the header.
 
-## Unreleased
+## 0.4.1 - 2026-12-20
 
 - **iMet serials now match the tracking network.** An iMet record pairs its
   GPS packet with the PTU packet that follows it, as the tracking network

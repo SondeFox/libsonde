@@ -22,7 +22,7 @@ the fields of a telemetry record see [telemetry](telemetry.md).
   still answer, and only destroying it is left
   ([threading and memory](../explanation/threading-and-memory.md#when-memory-runs-out)).
 - `SONDE_API_VERSION_MAJOR`, `SONDE_API_VERSION_MINOR` and
-  `SONDE_API_VERSION_PATCH` give the version of the header, 0.4.0.
+  `SONDE_API_VERSION_PATCH` give the version of the header, 0.4.1.
 
 ## Limits
 
